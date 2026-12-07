@@ -1,0 +1,56 @@
+{
+  "name": "n8n-nodes-morana-manifold",
+  "version": "0.1.0",
+  "description": "n8n node for Morana Manifold Research: ask technical questions and check your research credits.",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "morana-manifold",
+    "research"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Rift Root LLC",
+    "url": "https://riftroot.com/contact"
+  },
+  "homepage": "https://manifold.riftroot.com",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-icons.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "n8n-node lint",
+    "release": "n8n-node release"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/MoranaManifoldApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/MoranaManifoldResearch/MoranaManifoldResearch.node.js"
+    ],
+    "strict": true
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "1.4.3",
+    "@types/node": "24.10.1",
+    "eslint": "9.39.5",
+    "n8n-workflow": "3.4.2",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/riftroot/morana-manifold.git",
+    "directory": "n8n"
+  },
+  "bugs": {
+    "url": "https://riftroot.com/contact"
+  }
+}

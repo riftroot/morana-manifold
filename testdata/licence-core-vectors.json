@@ -1,0 +1,16 @@
+{
+  "now": 1796515200,
+  "public_key": "FMJvgc-kaUNT3RVV3-Y4AU8wqy-fESZ4hmpveIIQhNk",
+  "revocations": {
+    "list": "mmrev1.eyJ2IjoxLCJpYXQiOjE3OTY1MTUyMDAsInN1YnMiOlsicG9sX2dvbmUiLCJwb2xfcmVmdW5kZWQiXX0.bvizbZJhUwxTFxq1mgJgDCAV0dOjr4mTmJ5CXP_h3vwLPmwhsMUfmOL-uLxR3R6O-46iUaT5_nlq7BHnE-35Bg",
+    "subs": [
+      "pol_gone",
+      "pol_refunded"
+    ]
+  },
+  "tokens": {
+    "lifetime": "mml1.eyJ2IjoxLCJzdWIiOiJwb2xfdmVjdG9yIiwidGllciI6ImxpZmV0aW1lIiwiZmVhdHVyZXMiOlsiZ3VhcmQtbGlmZXRpbWUiXSwiaWF0IjoxNzk2NTExNjAwLCJleHAiOjQxMDI0NDQ4MDAsImtpbmQiOiJwYWlkIiwidXBkYXRlc191bnRpbCI6MTg1OTU4NzIwMH0.KsUUcm-dCis-xX-y6tlVqICO8wddVw1WxZVrH6j93YRWDR8WpdyopgQBTUWuZ_ehOvqmZp3gt0T13ZbzZGgSCQ",
+    "paid_pro": "mml1.eyJ2IjoxLCJzdWIiOiJwb2xfdmVjdG9yIiwidGllciI6InBybyIsImZlYXR1cmVzIjpbImd1YXJkLWxpZmV0aW1lIiwiZ3VhcmQtaG9zdGVkIiwicmVzZWFyY2giLCJxdWV1ZSIsImxlc3NvbnMiLCJsYW5kIl0sImlhdCI6MTc5NjUxMTYwMCwiZXhwIjoxNzk2NjAxNjAwLCJuYW1lIjoiVmVjdG9yIFBlcnNvbiIsImtpbmQiOiJwYWlkIn0.lBt9mKpj9LfpvQ_S1owX0o9O1rkA5TnMcVrQ-1sRjCU2586XPbDwKp3NqyxN9DJ8bKkef2khYuNDkkGKVJEXAA",
+    "team_seat": "mml1.eyJ2IjoxLCJzdWIiOiJwb2xfdmVjdG9yIiwidGllciI6InRlYW0iLCJmZWF0dXJlcyI6WyJyZXNlYXJjaCIsIm9wcyJdLCJpYXQiOjE3OTY1MTE2MDAsImV4cCI6MTc5NjYwMTYwMCwia2luZCI6Im5vbnByb2ZpdCIsInRlYW0iOiJwb2xfdGVhbSJ9.aT-JbBs1DOMWpsBhoLiEfHllW9k-GfjIvB6w5tjB76DnqfZbTBhLt84DYl4KpsL-FKntPk2wb6XgWovVi_GoAg"
+  }
+}

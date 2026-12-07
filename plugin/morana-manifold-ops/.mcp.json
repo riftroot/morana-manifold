@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "morana-manifold": {
+      "type": "http",
+      "url": "https://manifold.riftroot.com/mcp"
+    }
+  }
+}

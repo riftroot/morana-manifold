@@ -1,0 +1,19 @@
+{
+  "name": "morana-manifold",
+  "description": "Morana Manifold by Rift Root LLC: guard, research and ops for Claude Code.",
+  "owner": {
+    "name": "Rift Root LLC"
+  },
+  "plugins": [
+    {
+      "name": "morana-manifold",
+      "source": "./plugin/morana-manifold",
+      "description": "Morana Manifold: guard for shell commands and file writes (Guard Local is free), research, a task queue and a one-commit land flow."
+    },
+    {
+      "name": "morana-manifold-ops",
+      "source": "./plugin/morana-manifold-ops",
+      "description": "Morana Manifold Ops: a shared task queue and shared lessons for every seat on a Team plan."
+    }
+  ]
+}

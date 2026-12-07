@@ -1,0 +1,20 @@
+{
+  "name": "morana-manifold",
+  "version": "0.1.0",
+  "description": "Morana Manifold: guard for your shell and file writes, research, a per-repo task queue and a one-commit land flow for Claude Code.",
+  "author": {
+    "name": "Rift Root LLC"
+  },
+  "license": "UNLICENSED",
+  "keywords": [
+    "guard",
+    "research",
+    "queue",
+    "land"
+  ],
+  "network": {
+    "hosts": [
+      "manifold.riftroot.com"
+    ]
+  }
+}

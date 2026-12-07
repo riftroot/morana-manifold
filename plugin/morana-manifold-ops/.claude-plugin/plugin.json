@@ -1,0 +1,20 @@
+{
+  "name": "morana-manifold-ops",
+  "version": "0.1.0",
+  "description": "Morana Manifold Ops: a shared task queue and shared lessons for every seat on a team. Claim a task, close it with proof, and record what you learned so the next person starts ahead.",
+  "author": {
+    "name": "Rift Root LLC"
+  },
+  "homepage": "https://manifold.riftroot.com",
+  "license": "UNLICENSED",
+  "keywords": [
+    "team",
+    "queue",
+    "lessons"
+  ],
+  "network": {
+    "hosts": [
+      "manifold.riftroot.com"
+    ]
+  }
+}
