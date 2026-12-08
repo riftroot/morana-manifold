@@ -27,6 +27,7 @@ const adapterName = "morana-cli"
 func platform() string { return runtime.GOOS + "-" + runtime.GOARCH }
 
 func main() {
+	client.UserAgent = "morana/" + Version + " (" + runtime.GOOS + " " + runtime.GOARCH + ")"
 	if len(os.Args) < 2 {
 		usage(os.Stderr)
 		os.Exit(2)
@@ -86,8 +87,9 @@ func usage(w io.Writer) {
   morana credits                        show your research credits
   morana licence [show]                 verify the installed licence offline
   morana licence install <file|->       install a licence (0600, user config dir)
-  morana guard prove                    run every active guard rule against its known-bad call
-  morana guard lock|unlock [--session S] [--worktree DIR] [--force]   claim a worktree for one session (Guard Lifetime)
+  morana guard install                  check Guard Local and offer the optional free registration
+  morana guard prove                    run every local guard rule against its known-bad call
+  morana guard lock|unlock [--session S] [--worktree DIR] [--force]   claim a worktree for one session
   morana update                         apply a signed update your licence covers
   morana hook pretooluse|sessionstart   Claude Code hook entry points (JSON on stdin)
   morana research "<question>"          ask the research route

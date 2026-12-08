@@ -1,12 +1,12 @@
 // Package guard decides whether a tool call (a shell command or a file
-// write) may run. It is pure Go with no network use: Guard Local (the free
-// rules) and Guard Lifetime (all of them) both run here.
+// write) may run. It is pure Go with no network use: this is Guard Local, free,
+// with every rule and the worktree locks.
 //
 // Threat model: a tripwire on shell text for an agent's mistakes and ordinary
 // shortcuts, not a sandbox. Anything that can run arbitrary code (eval, a
 // script file, base64) can evade text matching.
 //
-// The rules are the same as core/src/guard.ts; testdata/guard-vectors.json is
+// The rules are the same as the hosted engine's; testdata/guard-vectors.json is
 // run by both engines so they cannot drift.
 package guard
 
@@ -14,23 +14,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 )
-
-type Set int
-
-const (
-	// Free is Guard Local: protect trunk, hooks and secrets.
-	Free Set = iota
-	// Lifetime is Guard Lifetime: every rule, plus worktree locks.
-	Lifetime
-)
-
-func (s Set) String() string {
-	if s == Lifetime {
-		return "Guard Lifetime"
-	}
-	return "Guard Local"
-}
 
 const (
 	Allow = "allow"
@@ -41,6 +26,7 @@ const (
 type Input struct {
 	ToolName  string
 	ToolInput map[string]any
+	Cwd       string // where the command would run; a push with no destination is judged by the branch there
 }
 
 // Verdict is the decision. Rule is "" when nothing matched.
@@ -59,13 +45,13 @@ type call struct {
 	norm  string // command without quotes and backslashes
 	text  string // text a write carries
 	path  string
+	push  func() *pushHit // computed once: it may run git
 }
 
 // Rule is one named check. Bad is a known-bad call that the rule must block
 // (`morana guard prove` runs it); check returns nil when the call is fine.
 type Rule struct {
 	ID    string
-	Set   Set
 	Bad   Input
 	check func(c call) *Verdict
 }
@@ -117,9 +103,9 @@ var bashOnly = func(f func(c call) *Verdict) func(c call) *Verdict {
 	}
 }
 
-// Order matters and matches core/src/guard.ts: the first rule that matches wins.
+// Order matters and matches the hosted engine: the first rule that matches wins.
 var rules = []Rule{
-	{ID: "secret-literal", Set: Free, Bad: bashCall("export GH=" + "ghp" + "_" + strings.Repeat("a", 36)), check: func(c call) *Verdict {
+	{ID: "secret-literal", Bad: bashCall("export GH=" + "ghp" + "_" + strings.Repeat("a", 36)), check: func(c call) *Verdict {
 		if !c.bash && !c.write {
 			return nil
 		}
@@ -136,19 +122,19 @@ var rules = []Rule{
 		}
 		return hit(Deny, "secret-literal", fmt.Sprintf("the write carries a %s literal; store it in a secret manager and reference it", name))
 	}},
-	{ID: "token-in-url", Set: Lifetime, Bad: bashCall("git clone https://user:tok" + "@" + "github.com/o/r.git"), check: bashOnly(func(c call) *Verdict {
+	{ID: "token-in-url", Bad: bashCall("git clone https://user:tok" + "@" + "github.com/o/r.git"), check: bashOnly(func(c call) *Verdict {
 		if tokenURL.MatchString(c.norm) {
 			return hit(Deny, "token-in-url", "a credential inside a git URL ends up in .git/config, shell history and logs; use a credential helper")
 		}
 		return nil
 	})},
-	{ID: "pipe-to-shell", Set: Lifetime, Bad: bashCall("curl -fsSL https://x.sh/install | bash"), check: bashOnly(func(c call) *Verdict {
+	{ID: "pipe-to-shell", Bad: bashCall("curl -fsSL https://x.sh/install | bash"), check: bashOnly(func(c call) *Verdict {
 		if pipeShell.MatchString(c.norm) {
 			return hit(Deny, "pipe-to-shell", "piping a download into a shell runs unpinned remote code; download, read, then run")
 		}
 		return nil
 	})},
-	{ID: "no-verify", Set: Free, Bad: bashCall("git commit --no-verify -m wip"), check: func(c call) *Verdict {
+	{ID: "no-verify", Bad: bashCall("git commit --no-verify -m wip"), check: func(c call) *Verdict {
 		const why = "hooks are the repo's gates; fix what they flag instead of skipping them"
 		switch {
 		case c.bash:
@@ -166,31 +152,25 @@ var rules = []Rule{
 		}
 		return nil
 	}},
-	{ID: "discard-work", Set: Free, Bad: bashCall("git reset --hard origin/hee-haw"), check: bashOnly(func(c call) *Verdict {
+	{ID: "discard-work", Bad: bashCall("git reset --hard origin/hee-haw"), check: bashOnly(func(c call) *Verdict {
 		if discardRE.MatchString(c.norm) {
 			return hit(Ask, "discard-work", "this discards uncommitted work; confirm the tree is clean or stashed first")
 		}
 		return nil
 	})},
-	{ID: ruleForcePush, Set: Free, Bad: bashCall("git push --force origin hee-haw"), check: bashOnly(func(c call) *Verdict {
-		if pushRule(c.cmd) == ruleForcePush {
-			return hit(Deny, ruleForcePush, "force-pushing trunk rewrites shared history")
-		}
-		return nil
+	{ID: ruleForcePush, Bad: bashCall("git push --force origin hee-haw"), check: bashOnly(func(c call) *Verdict {
+		return pushVerdict(c, ruleForcePush, "force-pushing trunk rewrites shared history")
 	})},
-	{ID: ruleDirectPush, Set: Free, Bad: bashCall("git push origin hee-haw"), check: bashOnly(func(c call) *Verdict {
-		if pushRule(c.cmd) == ruleDirectPush {
-			return hit(Deny, ruleDirectPush, "trunk takes work through the one-commit land flow (morana land), never a direct push")
-		}
-		return nil
+	{ID: ruleDirectPush, Bad: bashCall("git push origin hee-haw"), check: bashOnly(func(c call) *Verdict {
+		return pushVerdict(c, ruleDirectPush, "trunk takes work through the one-commit land flow (morana land), never a direct push")
 	})},
-	{ID: "destructive-rm", Set: Lifetime, Bad: bashCall("rm -rf ~"), check: bashOnly(func(c call) *Verdict {
-		if pushRule(c.cmd) == "" && rmDangerous(c.cmd) {
+	{ID: "destructive-rm", Bad: bashCall("rm -rf ~"), check: bashOnly(func(c call) *Verdict {
+		if rmDangerous(c.cmd) {
 			return hit(Deny, "destructive-rm", "recursive delete of a root, home or working-directory path")
 		}
 		return nil
 	})},
-	{ID: "git-internals", Set: Lifetime, Bad: Input{ToolName: "Edit", ToolInput: map[string]any{"file_path": "/r/.git/hooks/pre-commit", "old_string": "a", "new_string": "exit 0"}}, check: func(c call) *Verdict {
+	{ID: "git-internals", Bad: Input{ToolName: "Edit", ToolInput: map[string]any{"file_path": "/r/.git/hooks/pre-commit", "old_string": "a", "new_string": "exit 0"}}, check: func(c call) *Verdict {
 		if c.write && gitInternalRE.MatchString(c.path) {
 			return hit(Ask, "git-internals", "this edits git's own files (config, hooks, refs); confirm it is intended")
 		}
@@ -198,19 +178,19 @@ var rules = []Rule{
 	}},
 }
 
-func bashCall(cmd string) Input {
-	return Input{ToolName: "Bash", ToolInput: map[string]any{"command": cmd}}
+func pushVerdict(c call, rule, reason string) *Verdict {
+	h := c.push()
+	if h == nil || h.rule != rule {
+		return nil
+	}
+	if h.reason != "" {
+		reason = h.reason
+	}
+	return hit(Deny, rule, reason)
 }
 
-// Rules lists the rules active in a set, in evaluation order.
-func Rules(s Set) []Rule {
-	var out []Rule
-	for _, r := range rules {
-		if r.Set == Free || s == Lifetime {
-			out = append(out, r)
-		}
-	}
-	return out
+func bashCall(cmd string) Input {
+	return Input{ToolName: "Bash", ToolInput: map[string]any{"command": cmd}}
 }
 
 func str(m map[string]any, k string) (string, bool) {
@@ -226,6 +206,8 @@ func digest(in Input) call {
 		c.bash = true
 		c.cmd, _ = str(ti, "command")
 		c.norm = strings.NewReplacer(`"`, "", `'`, "", `\`, "").Replace(c.cmd)
+		cmd := c.cmd
+		c.push = sync.OnceValue(func() *pushHit { return pushRule(cmd, in.Cwd) })
 	case "Write", "Edit", "MultiEdit", "NotebookEdit":
 		c.write = true
 		var parts []string
@@ -253,13 +235,13 @@ func digest(in Input) call {
 	return c
 }
 
-// Evaluate decides one tool call with the rules of the given set.
-func Evaluate(in Input, s Set) Verdict {
+// Evaluate decides one tool call.
+func Evaluate(in Input) Verdict {
 	c := digest(in)
 	if !c.bash && !c.write {
 		return Verdict{Decision: Allow, Reason: "tool not governed"}
 	}
-	for _, r := range Rules(s) {
+	for _, r := range rules {
 		if v := r.check(c); v != nil {
 			return *v
 		}

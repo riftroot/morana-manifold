@@ -1,11 +1,11 @@
 import type { IAuthenticateGeneric, ICredentialTestRequest, ICredentialType, Icon, INodeProperties } from "n8n-workflow";
 
-export const DEFAULT_BASE_URL = "https://manifold.riftroot.com";
+export const DEFAULT_BASE_URL = "https://moranamanifold.com";
 
 export class MoranaManifoldApi implements ICredentialType {
   name = "moranaManifoldApi";
   displayName = "Morana Manifold API";
-  documentationUrl = "https://manifold.riftroot.com/docs/connectors";
+  documentationUrl = "https://moranamanifold.com/docs/connectors";
   icon: Icon = {
     light: "file:../nodes/MoranaManifoldResearch/morana-manifold.svg",
     dark: "file:../nodes/MoranaManifoldResearch/morana-manifold.dark.svg",

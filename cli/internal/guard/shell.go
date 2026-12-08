@@ -7,7 +7,7 @@ import (
 )
 
 // Text helpers for shell commands. These are ports of the segment, push and
-// rm logic in core/src/guard.ts; testdata/guard-vectors.json holds both engines
+// rm logic in the hosted engine; testdata/guard-vectors.json holds both engines
 // to the same verdicts.
 
 var (
@@ -112,6 +112,21 @@ func ansiC(s string, i int) (string, int, bool) {
 	return b.String(), i, false
 }
 
+type lexSeg struct {
+	tok    []string
+	nested []string // quoted text in this segment, to be read again as commands
+	// scoped is set from the first (, backquote, here-document or compound keyword on: from there a segment may
+	// sit in a subshell, branch or loop.
+	scoped bool
+	// alone is set for an unscoped segment outside a comment with only ; or newline (or nothing) on both sides.
+	alone bool
+}
+
+var shellKeyword = map[string]bool{
+	"if": true, "then": true, "else": true, "elif": true, "while": true, "until": true, "for": true, "do": true,
+	"case": true, "select": true, "function": true, "coproc": true, "time": true, "!": true, "{": true,
+}
+
 // lexCommand is a shell-word lexer over the whole command. It reads single
 // quotes, double quotes, backslash escapes, $'..' and $".." as it goes, splits
 // words on unquoted blanks and segments on unquoted ; && || | & and newline.
@@ -121,9 +136,10 @@ func ansiC(s string, i int) (string, int, bool) {
 // first < or > however quoted. Quoted text that holds blanks or operators is
 // also lexed again as a command of its own (sh -c 'git push origin main').
 // The returned index is the first unterminated quote, or -1.
-func lexCommand(cmd string) (segs [][]string, nested []string, unterminated int) {
+func lexCommand(cmd string) (segs []lexSeg, unterminated int) {
 	unterminated = -1
-	var cur []string
+	var cur, nested []string
+	var scoped, joined, comment bool // joined: a | or & since the last segment
 	var word strings.Builder
 	started := false
 	cut := -1 // index in word of the first unquoted redirection
@@ -160,10 +176,12 @@ func lexCommand(cmd string) (segs [][]string, nested []string, unterminated int)
 	}
 	endSegment := func() {
 		flushWord()
-		if len(cur) > 0 {
-			segs = append(segs, cur)
+		if len(cur) > 0 || len(nested) > 0 {
+			scoped = scoped || len(cur) > 0 && shellKeyword[cur[0]]
+			segs = append(segs, lexSeg{tok: cur, nested: nested, scoped: scoped, alone: !scoped && !joined && !comment})
+			joined = joined && comment
 		}
-		cur = nil
+		cur, nested = nil, nil
 	}
 	quoted := func(text string) {
 		started = true
@@ -186,6 +204,13 @@ func lexCommand(cmd string) (segs [][]string, nested []string, unterminated int)
 			i++
 		case c == '\n' || c == ';' || c == '|' || c == '&':
 			endSegment()
+			if c == '|' || c == '&' {
+				joined = true
+				if len(segs) > 0 {
+					segs[len(segs)-1].alone = false
+				}
+			}
+			comment = comment && c != '\n'
 			i++
 		case c == '\\':
 			if i+1 < len(cmd) && cmd[i+1] != '\n' { // backslash-newline is a line continuation
@@ -246,6 +271,7 @@ func lexCommand(cmd string) (segs [][]string, nested []string, unterminated int)
 			quoted(text)
 			i = next
 		case c == '<' || c == '>':
+			scoped = scoped || strings.HasPrefix(cmd[i:], "<<")
 			if cut < 0 {
 				cut = word.Len()
 			}
@@ -253,27 +279,36 @@ func lexCommand(cmd string) (segs [][]string, nested []string, unterminated int)
 			word.WriteByte(c)
 			i++
 		default:
+			comment = comment || c == '#' && !started
+			scoped = scoped || c == '(' || c == '`'
 			started = true
 			word.WriteByte(c)
 			i++
 		}
 	}
 	endSegment()
-	return segs, nested, unterminated
+	return segs, unterminated
 }
 
 // segments splits a command into simple commands of tokens. Fail-closed:
 // every reading of a word is a token, quoted text is read again as a command,
 // and an unterminated quote is also read as if it were not there.
-func segments(cmd string) [][]string {
-	segs, nested, bad := lexCommand(cmd)
+func segments(cmd string) (out [][]string) {
+	segs, bad := lexCommand(cmd)
+	var nested []string
+	for _, s := range segs {
+		if len(s.tok) > 0 {
+			out = append(out, s.tok)
+		}
+		nested = append(nested, s.nested...)
+	}
 	for _, n := range nested {
-		segs = append(segs, segments(n)...)
+		out = append(out, segments(n)...)
 	}
 	if bad >= 0 {
-		segs = append(segs, segments(cmd[:bad]+cmd[bad+1:])...)
+		out = append(out, segments(cmd[:bad]+cmd[bad+1:])...)
 	}
-	return segs
+	return out
 }
 
 func isGit(t string) bool { return t == "git" || strings.HasSuffix(t, "/git") }
@@ -309,10 +344,11 @@ const (
 	ruleDirectPush = "direct-push-trunk"
 )
 
-// pushRule returns the push rule a command trips, or "". Fail-closed: in any
+// pushRule returns the push rule a command trips, or nil. Fail-closed: in any
 // segment where git runs push, every later token is read as a possible
-// destination, so --repo, =-forms and push options cannot hide a trunk ref.
-func pushRule(cmd string) string {
+// destination, so --repo, =-forms and push options cannot hide a trunk ref. A
+// push with no explicit destination is then judged by the branch in cwd.
+func pushRule(cmd, cwd string) *pushHit {
 	for _, tok := range segments(cmd) {
 		g := -1
 		for i, t := range tok {
@@ -331,7 +367,7 @@ func pushRule(cmd string) string {
 		force, hit := false, false
 		for _, t := range tok[p+1:] {
 			switch {
-			case t == "--all" || t == "--mirror":
+			case t == "--all" || t == "--mirror" || t == "--branches":
 				hit = true
 			case strings.HasPrefix(t, "--force"):
 				force = true
@@ -345,12 +381,12 @@ func pushRule(cmd string) string {
 		}
 		if hit {
 			if force {
-				return ruleForcePush
+				return &pushHit{rule: ruleForcePush}
 			}
-			return ruleDirectPush
+			return &pushHit{rule: ruleDirectPush}
 		}
 	}
-	return ""
+	return implicitPush(cmd, cwd, false, true)
 }
 
 // rmTargetDangerous resolves the target segment by segment ("." dropped, ".."

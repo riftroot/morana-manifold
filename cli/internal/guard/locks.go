@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// RuleWorktreeLocked is the Guard Lifetime rule behind worktree locks.
+// RuleWorktreeLocked is the rule behind worktree locks.
 const RuleWorktreeLocked = "worktree-locked"
 
 // Lock claims a worktree for one Claude Code session. Another session's edits

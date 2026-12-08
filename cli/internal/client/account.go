@@ -91,12 +91,6 @@ type Entitlement struct {
 
 func (e Entitlement) Licensed() bool { return e.Err == nil }
 
-// Lifetime reports whether the local Guard Lifetime rules apply. A hosted
-// plan includes them.
-func (e Entitlement) Lifetime() bool {
-	return e.Licensed() && (e.Claims.Has("guard-lifetime") || e.Claims.Has("guard-hosted"))
-}
-
 func (e Entitlement) Hosted() bool { return e.Licensed() && e.Claims.Has("guard-hosted") }
 
 // Resolve reads the licence and checks signature, dates and the cached

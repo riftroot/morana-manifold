@@ -19,11 +19,15 @@ import (
 	"github.com/riftroot/morana-manifold/cli/internal/licence"
 )
 
-// ProductionPublicKey is the public half of bf RIFT_ROOT_MORANA_SIGNING_KEY.
+// ProductionPublicKey is the public half of the production licence signing key.
 const ProductionPublicKey = "41TFpVJt-owI50KaiGxtuLFUeW00yUPxEBByLvjtCVs"
 
 // DefaultCoreURL is where every public path lives; MORANA_CORE_URL overrides it.
-const DefaultCoreURL = "https://manifold.riftroot.com"
+const DefaultCoreURL = "https://moranamanifold.com"
+
+// UserAgent names this CLI to the core ("morana/<version> (<os> <arch>)"); /device shows it before a
+// passkey approves a sign-in. Set once by main.
+var UserAgent string
 
 type Client struct {
 	BaseURL string
@@ -122,6 +126,9 @@ func (c *Client) Do(method, path string, body, out any) error {
 	}
 	if body != nil {
 		req.Header.Set("content-type", "application/json")
+	}
+	if UserAgent != "" {
+		req.Header.Set("user-agent", UserAgent)
 	}
 	if c.Licence != "" {
 		req.Header.Set("authorization", "Bearer "+c.Licence)

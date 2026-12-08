@@ -6,10 +6,10 @@ import pkg from "../package.json";
 
 describe("buildRequest", () => {
   it("research posts the trimmed question to /v1/research on the default URL", () => {
-    expect(buildRequest("research", undefined, "  why?  ")).toEqual({ method: "POST", url: "https://manifold.riftroot.com/v1/research", json: true, body: { question: "why?" } });
+    expect(buildRequest("research", undefined, "  why?  ")).toEqual({ method: "POST", url: "https://moranamanifold.com/v1/research", json: true, body: { question: "why?" } });
   });
   it("credits gets /v1/credits", () => {
-    expect(buildRequest("credits", "", undefined)).toEqual({ method: "GET", url: "https://manifold.riftroot.com/v1/credits", json: true });
+    expect(buildRequest("credits", "", undefined)).toEqual({ method: "GET", url: "https://moranamanifold.com/v1/credits", json: true });
   });
   it("the base URL is overridable and a trailing slash is dropped", () => {
     expect(buildRequest("credits", "https://staging.example.test//", undefined).url).toBe("https://staging.example.test/v1/credits");
@@ -54,7 +54,7 @@ describe("node execute (no network)", () => {
   it("credits needs no question", async () => {
     const { ctx, sent } = fakeContext([{ operation: "credits" }], {}, () => ({ ok: true, balance: 7 }));
     await new MoranaManifoldResearch().execute.call(ctx as never);
-    expect((sent[0] as { req: { url: string } }).req.url).toBe("https://manifold.riftroot.com/v1/credits");
+    expect((sent[0] as { req: { url: string } }).req.url).toBe("https://moranamanifold.com/v1/credits");
   });
   it("known-bad: a failing call throws, or becomes an error item when continue on fail is set", async () => {
     const boom = () => { throw Object.assign(new Error("402 no_credits"), { httpCode: "402" }); };
@@ -84,6 +84,6 @@ describe("package and credential", () => {
   });
   it("no buyer-facing text names internal products", () => {
     const text = JSON.stringify([new MoranaManifoldResearch().description, new MoranaManifoldApi()]);
-    for (const w of ["Mini", "Master", "Conductor"]) expect(text).not.toContain(w);
+    for (const w of ["Mini", "Master", "Conductor", "bifrost"]) expect(text).not.toContain(w);
   });
 });

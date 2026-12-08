@@ -5,7 +5,7 @@
   "author": {
     "name": "Rift Root LLC"
   },
-  "homepage": "https://manifold.riftroot.com",
+  "homepage": "https://moranamanifold.com",
   "license": "UNLICENSED",
   "keywords": [
     "team",
@@ -14,7 +14,7 @@
   ],
   "network": {
     "hosts": [
-      "manifold.riftroot.com"
+      "moranamanifold.com"
     ]
   }
 }

@@ -2,7 +2,7 @@
 
 An [n8n](https://n8n.io) community node for Morana Manifold Research: ask a technical question from a workflow and get an answer from a hosted model.
 
-Morana Manifold is made by Rift Root LLC. The node is MIT licensed. The service it calls is paid: you need a plan that includes Research (see https://manifold.riftroot.com/pricing).
+Morana Manifold is made by Rift Root LLC. The node is MIT licensed. The service it calls is paid: you need a plan that includes Research (see https://moranamanifold.com/pricing).
 
 ## Installation
 
@@ -22,7 +22,7 @@ The **Morana Manifold Research** node has two operations:
 Create a **Morana Manifold API** credential:
 
 1. **Licence Key**: the key from your purchase email or the welcome page. It starts with `mml1.`.
-2. **Base URL**: leave `https://manifold.riftroot.com` unless Rift Root LLC gave you another address.
+2. **Base URL**: leave `https://moranamanifold.com` unless Rift Root LLC gave you another address.
 
 Saving the credential tests it against your credit balance.
 
@@ -62,8 +62,8 @@ With no credits left the node fails with `no_credits`. Turn on **Continue On Fai
 
 ## Resources
 
-- [Connection guide](https://manifold.riftroot.com/docs/connectors)
-- [Privacy](https://manifold.riftroot.com/privacy) and [terms](https://manifold.riftroot.com/terms)
+- [Connection guide](https://moranamanifold.com/docs/connectors)
+- [Privacy](https://moranamanifold.com/privacy) and [terms](https://moranamanifold.com/terms)
 - [Contact](https://riftroot.com/contact)
 
 ## Version history

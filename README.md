@@ -12,14 +12,25 @@ This repository holds the parts that run on your machine or in your tools:
 | `n8n/` | The n8n community node (MIT). |
 | `docs/` | Connector and team setup guides. |
 
-Hosted features (Research, hosted Guard, Ops) need a plan: see https://manifold.riftroot.com/pricing.
+Hosted features (Research, hosted Guard, Ops) need a plan: see https://moranamanifold.com/pricing.
 
 ## Install
+
+Install the `morana` command first (needs Go); the plugin calls it, and without it the guard refuses every command and says why.
+
+```
+go install github.com/riftroot/morana-manifold/cli/cmd/morana@latest
+morana guard install
+```
+
+Then, in Claude Code:
 
 ```
 /plugin marketplace add riftroot/morana-manifold
 /plugin install morana-manifold@morana-manifold
 ```
+
+`morana guard install` checks the rules on your machine and asks once whether to register for free; press Enter to skip.
 
 ## Licence
 

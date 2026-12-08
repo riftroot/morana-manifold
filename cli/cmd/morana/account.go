@@ -42,11 +42,8 @@ func day(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-02
 
 // guardLabel says which guard is active for an entitlement.
 func guardLabel(e client.Entitlement) string {
-	switch {
-	case e.Hosted():
-		return "Guard Lifetime plus your account's hosted rules"
-	case e.Lifetime():
-		return "Guard Lifetime"
+	if e.Hosted() {
+		return "Guard Local plus your account's hosted rules"
 	}
 	return "Guard Local (free)"
 }
@@ -64,7 +61,7 @@ func cmdStatus(w io.Writer) error {
 		} else {
 			fmt.Fprintf(w, "Licence problem: %v\n", e.Err)
 		}
-		fmt.Fprintf(w, "Guard: %s. Guard Local protects trunk, hooks and secrets and needs no account and no network.\n", guardLabel(e))
+		fmt.Fprintf(w, "Guard: %s. Guard Local protects trunk, hooks, secrets, files and worktrees and needs no account and no network.\n", guardLabel(e))
 		fmt.Fprintln(w, "Run `morana login` to sign in.")
 		return nil
 	}
@@ -359,30 +356,20 @@ func worktreeDefault() string {
 	return wd
 }
 
+const guardUsage = "usage: morana guard install | prove | lock | unlock"
+
 func cmdGuard(args []string, w io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: morana guard prove | lock | unlock")
-	}
-	c, err := client.NewOffline()
-	if err != nil {
-		return err
-	}
-	e := c.Resolve(time.Now())
-	set := guard.Free
-	if e.Lifetime() {
-		set = guard.Lifetime
+		return errors.New(guardUsage)
 	}
 	if args[0] == "prove" {
-		if e.Err != nil && !errors.Is(e.Err, client.ErrNoLicence) {
-			fmt.Fprintf(os.Stderr, "morana guard: licence not usable (%v); proving Guard Local\n", e.Err)
-		}
-		return guard.Prove(set, w)
+		return guard.Prove(w)
+	}
+	if args[0] == "install" {
+		return guardInstall(w)
 	}
 	if args[0] != "lock" && args[0] != "unlock" {
-		return errors.New("usage: morana guard prove | lock | unlock")
-	}
-	if set != guard.Lifetime {
-		return errors.New("worktree locks are part of Guard Lifetime; see `morana status`")
+		return errors.New(guardUsage)
 	}
 	fs := flag.NewFlagSet("guard "+args[0], flag.ContinueOnError)
 	session := fs.String("session", sessionID(), "session id (default: MORANA_SESSION or CLAUDE_SESSION_ID)")

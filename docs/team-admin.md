@@ -1,12 +1,12 @@
 # Morana Manifold Ops: team admin guide
 
-For the person who buys the Team plan and sets it up for everyone else. Seller: Rift Root LLC. Everything below is at https://manifold.riftroot.com.
+For the person who buys the Team plan and sets it up for everyone else. Seller: Rift Root LLC. Everything below is at https://moranamanifold.com.
 
 Team is $39 per seat per month or $390 per seat per year. Every seat gets the Pro features plus Ops (the shared queue and lessons), and 250 research credits a month per seat, pooled on the team account. Nonprofits get Team at half price: ask for the discount before you buy.
 
 ## 1. Buy seats
 
-1. Open `https://manifold.riftroot.com/checkout/team?seats=N`, with `N` the number of people. You can start with fewer seats than people and add more later.
+1. Open `https://moranamanifold.com/checkout/team?seats=N`, with `N` the number of people. You can start with fewer seats than people and add more later.
 2. Pay in the checkout. You land on a page that shows your licence key and the install steps. The same key is in the receipt email and the billing portal. You are the team's admin: keep the key, it is the team account's own licence.
 3. Change the seat count, the plan or the payment details at any time from the billing portal (`morana portal` or the link in the receipt).
 
@@ -18,15 +18,15 @@ Only an admin can manage seats: the account owner, or a member added with the `a
 
 ```sh
 # add a seat by email (role is member by default; admin can manage seats too)
-curl -sS -X POST https://manifold.riftroot.com/v1/team/members \
+curl -sS -X POST https://moranamanifold.com/v1/team/members \
   -H "Authorization: Bearer $TEAM_LICENCE" -H 'content-type: application/json' \
   -d '{"email":"ann@example.com"}'
 
 # list seats and the seat limit
-curl -sS https://manifold.riftroot.com/v1/team/members -H "Authorization: Bearer $TEAM_LICENCE"
+curl -sS https://moranamanifold.com/v1/team/members -H "Authorization: Bearer $TEAM_LICENCE"
 
 # remove a seat, which frees it for someone else
-curl -sS -X DELETE https://manifold.riftroot.com/v1/team/members/ann%40example.com \
+curl -sS -X DELETE https://moranamanifold.com/v1/team/members/ann%40example.com \
   -H "Authorization: Bearer $TEAM_LICENCE"
 ```
 
@@ -36,33 +36,14 @@ The member list is the record of who may hold a seat. Each member gets their own
 
 ## 3. Install the plugin for the team
 
-### Claude Cowork
+### Claude Cowork and Claude Code
 
-1. In Cowork, open the plugin marketplace settings and add the marketplace `riftroot/morana-manifold`.
-2. Install **Morana Manifold Ops**. Admins can make it available to the whole organisation from the same screen.
-3. Each member signs in once when Cowork asks to connect to Morana Manifold (an OAuth sign-in in the browser).
+The Ops plugin opens for download with the first release; until then, add the hosted server directly.
 
-### Claude Code
+- Cowork: add a custom connector with the address `https://moranamanifold.com/mcp`.
+- Claude Code: `claude mcp add --transport http morana-manifold https://moranamanifold.com/mcp`.
 
-Each person runs, once:
-
-```
-/plugin marketplace add riftroot/morana-manifold
-/plugin install morana-manifold-ops
-```
-
-To install it for everyone who opens a project, commit this to the project's `.claude/settings.json`:
-
-```json
-{
-  "extraKnownMarketplaces": {
-    "morana-manifold": { "source": { "source": "github", "repo": "riftroot/morana-manifold" } }
-  },
-  "enabledPlugins": { "morana-manifold-ops@morana-manifold": true }
-}
-```
-
-On first use Claude Code opens the browser for the sign-in. Check it worked with `/mcp`: the `morana-manifold` server shows as connected.
+On first use the browser opens for the sign-in: paste the licence key from your seat and confirm. Check it worked with `/mcp`: the `morana-manifold` server shows as connected.
 
 ## 4. What the team gets
 

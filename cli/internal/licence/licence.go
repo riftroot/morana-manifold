@@ -1,8 +1,8 @@
 // Package licence signs and verifies Morana Manifold offline licences.
 //
 // A licence is "mml1.<b64url(claims JSON)>.<b64url(ed25519 sig)>"; the
-// signature covers the ASCII bytes "mml1.<b64url(claims JSON)>". The core
-// (core/src/licence.ts) verifies the same format; testdata/licence-vectors.json
+// signature covers the ASCII bytes "mml1.<b64url(claims JSON)>". The hosted
+// core verifies the same format; testdata/licence-vectors.json
 // holds the shared vectors both test suites read.
 package licence
 

@@ -1,6 +1,6 @@
 // The HTTP request each operation makes, built without the network so it can be tested on its own.
 // The licence key is added by the credential's authenticate step, not here.
-export const DEFAULT_BASE_URL = "https://manifold.riftroot.com";
+export const DEFAULT_BASE_URL = "https://moranamanifold.com";
 export const MAX_QUESTION_CHARS = 8000;
 
 export type Operation = "research" | "credits";

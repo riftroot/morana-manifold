@@ -71,7 +71,7 @@ func policy(f Facts) (Verdict, error) {
 
 func TestLandSquashesAndFastForwardsTrunk(t *testing.T) {
 	work, bare := setup(t)
-	res, err := Run(Options{Dir: work, TestCmd: "true", Trailers: []string{"Task-Ref: 7"}, Log: io.Discard}, policy)
+	res, err := Run(Options{Dir: work, TestCmd: "true", Trailers: []string{"Conductor-Task: 7"}, Log: io.Discard}, policy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestLandSquashesAndFastForwardsTrunk(t *testing.T) {
 		t.Fatalf("trunk has %s commits, want seed + one land", n)
 	}
 	msg := sh(t, bare, "log", "-1", "--format=%B", "hee-haw")
-	if !strings.HasPrefix(msg, "feat: first part") || !strings.Contains(msg, "Task-Ref: 7") || !strings.Contains(msg, "- third part") {
+	if !strings.HasPrefix(msg, "feat: first part") || !strings.Contains(msg, "Conductor-Task: 7") || !strings.Contains(msg, "- third part") {
 		t.Fatalf("message:\n%s", msg)
 	}
 }

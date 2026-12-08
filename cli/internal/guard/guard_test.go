@@ -16,7 +16,9 @@ type vector struct {
 	ToolInput map[string]any `json:"tool_input"`
 	Decision  string         `json:"decision"`
 	Rule      *string        `json:"rule"`
-	Tier      *string        `json:"tier"`
+	// RepoBranch: the call runs in a repo checked out on this branch. Only the
+	// local engine can see a repo, so the hosted engine skips these.
+	RepoBranch string `json:"repo_branch"`
 }
 
 type vectorFile struct {
@@ -64,9 +66,7 @@ func loadVectors(t *testing.T) []vector {
 	return f.Vectors
 }
 
-// Both engines read the same file: the full set must give exactly the
-// recorded verdict, and Guard Local must give it for free-tier vectors and
-// let lifetime-tier ones through.
+// Both engines read the same file and must give exactly the recorded verdict.
 func TestSharedVectors(t *testing.T) {
 	vs := loadVectors(t)
 	if len(vs) < 60 {
@@ -74,29 +74,20 @@ func TestSharedVectors(t *testing.T) {
 	}
 	for _, v := range vs {
 		in := Input{ToolName: v.ToolName, ToolInput: v.ToolInput}
+		if v.RepoBranch != "" {
+			in.Cwd = repoOn(t, v.RepoBranch)
+		}
 		want := ""
 		if v.Rule != nil {
 			want = *v.Rule
 		}
-		full := Evaluate(in, Lifetime)
-		if full.Decision != v.Decision || full.Rule != want {
-			t.Errorf("%s: Guard Lifetime gave %s/%q, want %s/%q", v.Name, full.Decision, full.Rule, v.Decision, want)
-		}
-		local := Evaluate(in, Free)
-		switch {
-		case v.Tier != nil && *v.Tier == "lifetime":
-			if local.Decision != Allow {
-				t.Errorf("%s: Guard Local applied a lifetime-only rule: %s/%q", v.Name, local.Decision, local.Rule)
-			}
-		default:
-			if local.Decision != v.Decision || local.Rule != want {
-				t.Errorf("%s: Guard Local gave %s/%q, want %s/%q", v.Name, local.Decision, local.Rule, v.Decision, want)
-			}
+		if got := Evaluate(in); got.Decision != v.Decision || got.Rule != want {
+			t.Errorf("%s: got %s/%q, want %s/%q", v.Name, got.Decision, got.Rule, v.Decision, want)
 		}
 	}
 }
 
-func TestEveryRuleHasATierAndAVector(t *testing.T) {
+func TestEveryRuleHasAKnownBadAndAVector(t *testing.T) {
 	seen := map[string]bool{}
 	for _, v := range loadVectors(t) {
 		if v.Rule != nil {
@@ -114,21 +105,12 @@ func TestEveryRuleHasATierAndAVector(t *testing.T) {
 }
 
 func TestProvePassesAndCatchesABrokenRule(t *testing.T) {
-	for _, s := range []Set{Free, Lifetime} {
-		var out bytes.Buffer
-		if err := Prove(s, &out); err != nil {
-			t.Fatalf("%s: %v\n%s", s, err, out.String())
-		}
-	}
 	var out bytes.Buffer
-	Prove(Lifetime, &out)
-	if !strings.Contains(out.String(), "worktree-locked") || !strings.Contains(out.String(), "pipe-to-shell") {
-		t.Fatalf("lifetime proof misses rules:\n%s", out.String())
+	if err := Prove(&out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
 	}
-	out.Reset()
-	Prove(Free, &out)
-	if strings.Contains(out.String(), "pipe-to-shell") {
-		t.Fatalf("Guard Local proof lists a lifetime rule:\n%s", out.String())
+	if !strings.Contains(out.String(), "worktree-locked") || !strings.Contains(out.String(), "pipe-to-shell") {
+		t.Fatalf("the proof misses rules:\n%s", out.String())
 	}
 
 	// Known-bad: break a rule and watch prove fail, naming it.
@@ -139,7 +121,7 @@ func TestProvePassesAndCatchesABrokenRule(t *testing.T) {
 		orig := rules[i].check
 		rules[i].check = func(call) *Verdict { return nil }
 		out.Reset()
-		err := Prove(Lifetime, &out)
+		err := Prove(&out)
 		rules[i].check = orig
 		if err == nil || !strings.Contains(err.Error(), "pipe-to-shell") || !strings.Contains(out.String(), "FAIL  pipe-to-shell") {
 			t.Fatalf("a broken rule was not caught: err=%v\n%s", err, out.String())
@@ -149,7 +131,7 @@ func TestProvePassesAndCatchesABrokenRule(t *testing.T) {
 	orig := rules[0].check
 	rules[0].check = func(call) *Verdict { return hit(Deny, "secret-literal", "x") }
 	out.Reset()
-	err := Prove(Free, &out)
+	err := Prove(&out)
 	rules[0].check = orig
 	if err == nil || !strings.Contains(out.String(), "control") {
 		t.Fatalf("an over-blocking rule was not caught: %v\n%s", err, out.String())

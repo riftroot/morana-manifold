@@ -7,16 +7,16 @@ import (
 	"path/filepath"
 )
 
-// Prove runs every active rule against its known-bad call and writes one
+// Prove runs every rule against its known-bad call and writes one
 // line per rule saying that it blocks. It returns an error naming each rule
 // that did not block, so a rule that silently stopped working fails loudly.
 // A known-good control call must still pass, so a rule that blocks
 // everything is caught too.
-func Prove(s Set, w io.Writer) error {
+func Prove(w io.Writer) error {
 	var failed []string
-	fmt.Fprintf(w, "%s: %d rules\n", s, len(Rules(s))+boolInt(s == Lifetime))
-	for _, r := range Rules(s) {
-		v := Evaluate(r.Bad, s)
+	fmt.Fprintf(w, "Guard Local: %d rules\n", len(rules)+1) // +1: worktree locks
+	for _, r := range rules {
+		v := Evaluate(r.Bad)
 		if v.Decision == Allow || v.Rule != r.ID {
 			fmt.Fprintf(w, "FAIL  %-18s did not block its known-bad call (decision %s, rule %q)\n", r.ID, v.Decision, v.Rule)
 			failed = append(failed, r.ID)
@@ -24,14 +24,12 @@ func Prove(s Set, w io.Writer) error {
 		}
 		fmt.Fprintf(w, "ok    %-18s blocks (%s)\n", r.ID, v.Decision)
 	}
-	if s == Lifetime {
-		if err := proveLock(w); err != nil {
-			fmt.Fprintf(w, "FAIL  %-18s %v\n", RuleWorktreeLocked, err)
-			failed = append(failed, RuleWorktreeLocked)
-		}
+	if err := proveLock(w); err != nil {
+		fmt.Fprintf(w, "FAIL  %-18s %v\n", RuleWorktreeLocked, err)
+		failed = append(failed, RuleWorktreeLocked)
 	}
 	for _, ok := range []Input{bashCall("ls -la"), bashCall("git push origin feature/x")} {
-		if v := Evaluate(ok, s); v.Decision != Allow {
+		if v := Evaluate(ok); v.Decision != Allow {
 			fmt.Fprintf(w, "FAIL  control            %q was blocked by %s\n", ok.ToolInput["command"], v.Rule)
 			failed = append(failed, "control")
 		}
@@ -41,13 +39,6 @@ func Prove(s Set, w io.Writer) error {
 	}
 	fmt.Fprintln(w, "every active rule blocks its known-bad call; known-good calls pass")
 	return nil
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func proveLock(w io.Writer) error {

@@ -13,8 +13,8 @@ import (
 )
 
 // Claude Code hook protocol: PreToolUse answers with a permissionDecision.
-// The decision is made here first. With no licence only the free rules apply
-// and nothing touches the network. Hosted learned rules are asked of the
+// The decision is made here first. Every local rule and the worktree locks
+// apply with or without a licence, and with none nothing touches the network. Hosted learned rules are asked of the
 // service only for licences that hold guard-hosted, and when the service
 // cannot be reached the local verdict stands, with a warning on stderr.
 type hookIn struct {
@@ -76,24 +76,18 @@ func preToolUse(stdin io.Reader, stdout, stderr io.Writer) {
 	if e.Err != nil && !errors.Is(e.Err, client.ErrNoLicence) {
 		fmt.Fprintf(stderr, "Morana Manifold: licence not usable (%v); applying Guard Local\n", e.Err)
 	}
-	set := guard.Free
-	if e.Lifetime() {
-		set = guard.Lifetime
-	}
-	call := guard.Input{ToolName: in.ToolName, ToolInput: in.ToolInput}
+	call := guard.Input{ToolName: in.ToolName, ToolInput: in.ToolInput, Cwd: in.Cwd}
 
-	if set == guard.Lifetime {
-		dir, err := guard.LockDir()
-		if err != nil {
-			hookDecision(stdout, "deny", "Morana Manifold Guard cannot find its worktree locks: "+err.Error())
-			return
-		}
-		if v := guard.CheckLock(call, in.Cwd, in.SessionID, dir); v != nil {
-			hookVerdict(stdout, *v)
-			return
-		}
+	dir, err := guard.LockDir()
+	if err != nil {
+		hookDecision(stdout, "deny", "Morana Manifold Guard cannot find its worktree locks: "+err.Error())
+		return
 	}
-	local := guard.Evaluate(call, set)
+	if v := guard.CheckLock(call, in.Cwd, in.SessionID, dir); v != nil {
+		hookVerdict(stdout, *v)
+		return
+	}
+	local := guard.Evaluate(call)
 	if local.Decision != guard.Allow {
 		hookVerdict(stdout, local) // hosted rules can only tighten, so there is nothing to ask
 		return
@@ -138,7 +132,7 @@ func sessionStart(stdout, stderr io.Writer) {
 	}
 	e := c.Resolve(time.Now())
 	if errors.Is(e.Err, client.ErrNoLicence) {
-		fmt.Fprintln(stdout, "Morana Manifold Guard Local is active (free): trunk, hooks and secrets are protected. `morana login` adds an account.")
+		fmt.Fprintln(stdout, "Morana Manifold Guard Local is active (free): trunk, hooks, secrets, files and worktrees are protected. `morana login` adds an account.")
 		return
 	}
 	expired := errors.Is(e.Err, licence.ErrExpired)
